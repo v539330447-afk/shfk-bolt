@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes skate-run {
+  0% { transform: translateX(-20px) rotate(-8deg); opacity: 0; }
+  35% { opacity: 1; }
+  65% { transform: translateX(20px) rotate(8deg); opacity: 1; }
+  100% { transform: translateX(-20px) rotate(-8deg); opacity: 0; }
+}
+
+.skate-run { animation: skate-run 1.4s ease-in-out both; }
+
+/* Скрываем плавающий бейдж "Made by Bolt" */
+a[href*="bolt.new"][data-brand],
+div[class*="bolt-badge"],
+#bolt-badge,
+a[data-bolt-badge] {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}

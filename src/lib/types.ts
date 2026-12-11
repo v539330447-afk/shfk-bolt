@@ -1,0 +1,110 @@
+export type SubType = 'none' | 'A8' | 'A4' | 'R';
+export type PaymentKind = 'A8' | 'A4' | 'R' | 'extra30' | 'extra45' | 'extra60' | 'ofp' | 'ofp_sub';
+export type AttendanceStatus = 'present' | 'absent' | 'sick';
+export type SessionType = 'ice' | 'ofp';
+export type ExtraStatus = 'new' | 'confirmed' | 'done';
+export type MedicalStatus = 'pending' | 'approved' | 'rejected';
+export type MessageThread = 'coach' | 'director';
+export type MessageSender = 'parent' | 'coach' | 'director';
+export type AnnouncementType = 'Перенос тренировки' | 'Отмена занятия' | 'Важное объявление';
+
+export interface Student {
+  id: string;
+  name: string;
+  photo_url: string | null;
+  access_code: string;
+  balance: number;
+  sub_type: SubType;
+  paid_date: string | null;
+  sub_end: string | null;
+  attended_count: number;
+  sick_count: number;
+  extra_count: number;
+  extra_paid: boolean;
+  group_no: number;
+  ofp: boolean;
+  created_at: string;
+}
+
+export interface Settings {
+  id: number;
+  price_a8: number;
+  price_a4: number;
+  price_r: number;
+  price_extra: number;
+  logo_base64: string | null;
+  group1: string;
+  group2: string;
+  group3: string;
+  coach1: string;
+  coach2: string;
+  coach3: string;
+  coach_guest: string;
+  admin_code: string;
+  price_extra30: number;
+  price_extra45: number;
+  price_extra60: number;
+  price_ofp: number;
+  price_ofp_sub: number;
+}
+
+export interface Attendance {
+  id: string;
+  student_id: string;
+  date: string;
+  status: AttendanceStatus;
+  comment: string;
+  session_type: SessionType;
+  created_at: string;
+}
+
+export interface Payment {
+  id: string;
+  student_id: string;
+  kind: PaymentKind;
+  amount: number;
+  paid_at: string;
+  created_at: string;
+}
+
+export interface ExtraRequest {
+  id: string;
+  student_id: string;
+  requested_date: string;
+  requested_time: string;
+  comment: string;
+  duration: number;
+  status: ExtraStatus;
+  paid: boolean;
+  created_at: string;
+}
+
+export interface MedicalNote {
+  id: string;
+  student_id: string;
+  file_url: string;
+  date_from: string;
+  date_to: string;
+  status: MedicalStatus;
+  created_at: string;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  announcement_type: AnnouncementType;
+  group_no: number | null;
+  created_at: string;
+}
+
+export interface Message {
+  id: string;
+  student_id: string;
+  thread: MessageThread;
+  sender: MessageSender;
+  body: string;
+  created_at: string;
+}
+
+export type Role = 'parent' | 'coach' | 'director';
