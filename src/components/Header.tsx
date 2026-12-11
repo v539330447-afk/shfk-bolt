@@ -23,7 +23,7 @@ export default function Header({ role, title, subtitle, logo, onLogout }: Props)
             {subtitle && <p className="text-xs text-sky-700/60">{subtitle}</p>}
           </div>
         </div>
-        <button onClick={onLogout} className="flex-shrink-0 w-9 h-9 rounded-full bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 active:bg-sky-100" aria-label="Выйти"><LogOut size={17} /></button>
+        <button onClick={onLogout} className="flex-shrink-0 flex items-center gap-1.5 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-600 active:bg-rose-100" aria-label="Выйти"><LogOut size={15} /> Выйти</button>
       </div>
     </header>
   );
