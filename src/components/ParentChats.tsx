@@ -43,13 +43,17 @@ export default function ParentChats({ student, data, isCoach }: Props) {
     if (!body || sending) return;
     setSending(true);
     setText('');
-    await supabase.from('messages').insert({
+    const { error } = await supabase.from('messages').insert({
       student_id: student.id,
       thread,
       sender: isCoach ? 'coach' : 'parent',
       body,
     });
     setSending(false);
+    if (error) {
+      console.error('message send failed', error);
+      alert('Сообщение не отправлено: ' + error.message);
+    }
   }
 
   const tabs: { id: MessageThread; label: string }[] = isCoach

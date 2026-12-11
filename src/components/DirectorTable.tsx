@@ -121,7 +121,8 @@ export default function DirectorTable({ data }: Props) {
             (e.duration ?? 60) === (minutes || 60)
         );
         for (const e of unpaid) {
-          await supabase.from('extra_requests').update({ paid: true }).eq('id', e.id);
+          const { error: exErr } = await supabase.from('extra_requests').update({ paid: true }).eq('id', e.id);
+          if (exErr) throw exErr;
         }
         if (unpaid.length > 0) {
           await supabase.from('students').update({ extra_paid: true }).eq('id', student.id);
@@ -145,11 +146,17 @@ export default function DirectorTable({ data }: Props) {
       for (const e of unpaid) {
         const kind = EXTRA_KIND_BY_DURATION[e.duration ?? 60] ?? 'extra60';
         sum += priceOf[kind];
-        await supabase.from('extra_requests').update({ paid: true }).eq('id', e.id);
+        const { error } = await supabase.from('extra_requests').update({ paid: true }).eq('id', e.id);
+        if (error) throw error;
       }
-      await supabase.from('payments').insert({ student_id: student.id, kind: 'extra', amount: sum, paid_at: todayISO() });
-      await supabase.from('students').update({ extra_paid: true }).eq('id', student.id);
+      const { error: payErr } = await supabase.from('payments').insert({ student_id: student.id, kind: 'extra', amount: sum, paid_at: todayISO() });
+      if (payErr) throw payErr;
+      const { error: stErr } = await supabase.from('students').update({ extra_paid: true }).eq('id', student.id);
+      if (stErr) throw stErr;
       showToast('Долг по подкаткам закрыт');
+    } catch (e) {
+      console.error('extras payment failed', e);
+      alert('Не удалось закрыть долг: ' + (e instanceof Error ? e.message : 'неизвестная ошибка'));
     } finally {
       setBusy(false);
     }
@@ -225,15 +232,25 @@ export default function DirectorTable({ data }: Props) {
   async function addStudent() {
     if (!newName.trim()) return;
     setBusy(true);
-    let code = generateAccessCode();
+    let lastError: unknown = null;
     for (let i = 0; i < 5; i++) {
       const { error } = await supabase.from('students').insert({
-        name: newName.trim(), access_code: code, group_no: newGroup,
+        name: newName.trim(), access_code: generateAccessCode(), group_no: newGroup,
       });
-      if (!error) break;
-      code = generateAccessCode();
+      if (!error) {
+        lastError = null;
+        break;
+      }
+      lastError = error;
+      // Повторяем только при конфликте уникального кода (23505), остальные сбои показываем сразу
+      if (error.code !== '23505') break;
     }
     setBusy(false);
+    if (lastError) {
+      console.error('student insert failed', lastError);
+      alert('Не удалось добавить ученика: ' + (lastError instanceof Error ? lastError.message : JSON.stringify(lastError)));
+      return;
+    }
     setNewName('');
     setAddOpen(false);
     showToast('Ученик добавлен');

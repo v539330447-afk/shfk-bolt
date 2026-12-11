@@ -31,7 +31,7 @@ export default function ParentExtras({ student, data }: Props) {
 
   async function submit() {
     setSending(true);
-    await supabase.from('extra_requests').insert({
+    const { error } = await supabase.from('extra_requests').insert({
       student_id: student.id,
       requested_date: date,
       requested_time: time,
@@ -40,6 +40,11 @@ export default function ParentExtras({ student, data }: Props) {
       status: 'new',
     });
     setSending(false);
+    if (error) {
+      console.error('extra request failed', error);
+      alert('Заявку не удалось отправить: ' + error.message);
+      return;
+    }
     setOpen(false);
     setComment('');
   }

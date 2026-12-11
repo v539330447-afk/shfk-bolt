@@ -47,13 +47,17 @@ function DirectorChatsInner({ data, asDirector }: Props): React.ReactElement {
     if (!body || !activeId || sending) return;
     setSending(true);
     setText('');
-    await supabase.from('messages').insert({
+    const { error } = await supabase.from('messages').insert({
       student_id: activeId,
       thread,
       sender: asDirector ? 'director' : 'coach',
       body,
     });
     setSending(false);
+    if (error) {
+      console.error('message send failed', error);
+      alert('Сообщение не отправлено: ' + error.message);
+    }
   }
 
   if (!activeId) {

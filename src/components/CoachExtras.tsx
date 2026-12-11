@@ -32,14 +32,27 @@ export default function CoachExtras({ data }: Props) {
   }
 
   async function setStatus(id: string, status: 'new' | 'confirmed' | 'done') {
-    await supabase.from('extra_requests').update({ status }).eq('id', id);
+    const { error } = await supabase.from('extra_requests').update({ status }).eq('id', id);
+    if (error) {
+      console.error('extra status save failed', error);
+      alert('Не удалось сохранить статус заявки: ' + error.message);
+      return;
+    }
     if (status === 'done') {
       const req = data.extras.find((e) => e.id === id);
       const s = req && byId.get(req.student_id);
       if (s) {
-        await supabase.from('students').update({ extra_count: s.extra_count + 1, extra_paid: false }).eq('id', s.id);
+        const { error: stErr } = await supabase.from('students').update({ extra_count: s.extra_count + 1, extra_paid: false }).eq('id', s.id);
+        if (stErr) {
+          console.error('student extra counter save failed', stErr);
+          alert('Статус сохранён, но счётчик подкаток обновить не удалось: ' + stErr.message);
+        }
       }
-      await supabase.from('extra_requests').update({ paid: false }).eq('id', id);
+      const { error: paidErr } = await supabase.from('extra_requests').update({ paid: false }).eq('id', id);
+      if (paidErr) {
+        console.error('extra paid flag save failed', paidErr);
+        alert('Не удалось отметить оплату подкатки: ' + paidErr.message);
+      }
     }
   }
 
