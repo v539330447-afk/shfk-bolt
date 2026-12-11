@@ -28,6 +28,7 @@ export interface Student {
 
 export interface Settings {
   id: number;
+  admin_code: string;
   price_a8: number;
   price_a4: number;
   price_r: number;
@@ -40,7 +41,6 @@ export interface Settings {
   coach2: string;
   coach3: string;
   coach_guest: string;
-  admin_code: string;
   price_extra30: number;
   price_extra45: number;
   price_extra60: number;

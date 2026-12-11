@@ -47,6 +47,7 @@ export default function DirectorTable({ data }: Props) {
   const [announcementType, setAnnouncementType] = useState<AnnouncementType>('Важное объявление');
   const [announcementGroup, setAnnouncementGroup] = useState<number | null>(null);
   const [announcementBody, setAnnouncementBody] = useState('');
+  const [certificateFor, setCertificateFor] = useState<Student | null>(null);
 
   const settings = data.settings;
   const priceOf: Record<PaymentKind, number> = {
@@ -192,6 +193,8 @@ export default function DirectorTable({ data }: Props) {
       return;
     }
     setAnnouncementBody('');
+    setAnnouncementType('Важное объявление');
+    setAnnouncementGroup(null);
     setAnnouncementOpen(false);
     showToast('Объявление отправлено');
   }
@@ -272,8 +275,13 @@ export default function DirectorTable({ data }: Props) {
       </div>
 
       <div className="bg-white rounded-2xl border border-sky-100 p-4">
-        <div className="flex items-center justify-between gap-3"><div><p className="font-semibold text-sky-950">Объявления школы</p><p className="text-xs text-sky-600/70 mt-0.5">Родители увидят сообщение на главном экране.</p></div><button onClick={() => setAnnouncementOpen(!announcementOpen)} className="rounded-xl bg-sky-100 text-sky-700 p-2.5" aria-label="Отправить объявление"><Megaphone size={18} /></button></div>
-        {announcementOpen && <div className="mt-4 space-y-3"><select value={announcementType} onChange={(e) => setAnnouncementType(e.target.value as AnnouncementType)} className="w-full border border-sky-200 rounded-xl px-3 py-2.5 text-sm"><option>Перенос тренировки</option><option>Отмена занятия</option><option>Важное объявление</option></select><select value={announcementGroup ?? ''} onChange={(e) => setAnnouncementGroup(e.target.value ? Number(e.target.value) : null)} className="w-full border border-sky-200 rounded-xl px-3 py-2.5 text-sm"><option value="">Всем</option>{groups.map((group, index) => <option key={group} value={index + 1}>{group}</option>)}</select><textarea value={announcementBody} onChange={(e) => setAnnouncementBody(e.target.value)} placeholder="Текст объявления" rows={3} className="w-full border border-sky-200 rounded-xl px-3 py-2.5 text-sm resize-none" /><button onClick={sendAnnouncement} disabled={!announcementBody.trim() || busy} className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40">Отправить родителям</button></div>}
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold text-sky-950">Объявления школы</p>
+            <p className="text-xs text-sky-600/70 mt-0.5">Родители увидят сообщение на главном экране.</p>
+          </div>
+          <button onClick={() => setAnnouncementOpen(true)} className="rounded-xl bg-sky-100 text-sky-700 p-2.5" aria-label="Отправить объявление"><Megaphone size={18} /></button>
+        </div>
       </div>
 
       {/* Таблица */}
@@ -430,6 +438,7 @@ export default function DirectorTable({ data }: Props) {
         student={editFor}
         groups={groups}
         data={data}
+        onCertificate={(s) => setCertificateFor(s)}
         onClose={() => setEditFor(null)}
         onDeleted={() => { setEditFor(null); showToast('Ученик удалён'); }}
         onSaved={() => { setEditFor(null); showToast('Изменения сохранены'); }}
@@ -438,6 +447,73 @@ export default function DirectorTable({ data }: Props) {
       {/* QR */}
       <Modal open={!!qrFor} title={`QR-код входа — ${qrFor?.name ?? ''}`} onClose={() => setQrFor(null)}>
         {qrFor && <QRView student={qrFor} />}
+      </Modal>
+
+      {/* Бумажная справка «Болел с — по» */}
+      <CertificateModal
+        key={certificateFor?.id ?? 'none'}
+        student={certificateFor}
+        data={data}
+        onClose={() => setCertificateFor(null)}
+        onSaved={(msg) => { setCertificateFor(null); showToast(msg); }}
+      />
+
+      {/* Модал объявления */}
+      <Modal open={announcementOpen} title="Новое объявление" onClose={() => setAnnouncementOpen(false)}>
+        <div className="space-y-4">
+          <div>
+            <p className="text-sm text-slate-600 mb-1.5">Тип</p>
+            <div className="flex gap-2">
+              {(['Перенос тренировки', 'Отмена занятия', 'Важное объявление'] as AnnouncementType[]).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setAnnouncementType(t)}
+                  className={`flex-1 px-2 py-2.5 rounded-xl text-xs font-semibold leading-tight ${
+                    announcementType === t
+                      ? t === 'Отмена занятия' ? 'bg-rose-500 text-white' : t === 'Перенос тренировки' ? 'bg-amber-500 text-white' : 'bg-sky-600 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-sm text-slate-600 mb-1.5">Кому</p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setAnnouncementGroup(null)}
+                className={`flex-1 py-2 rounded-xl text-sm font-medium ${announcementGroup === null ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}
+              >
+                Всем
+              </button>
+              {groups.map((g, i) => (
+                <button
+                  key={g}
+                  onClick={() => setAnnouncementGroup(i + 1)}
+                  className={`flex-1 py-2 rounded-xl text-sm font-medium ${announcementGroup === i + 1 ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+          <textarea
+            value={announcementBody}
+            onChange={(e) => setAnnouncementBody(e.target.value)}
+            placeholder="Текст объявления"
+            rows={3}
+            className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm resize-none"
+          />
+          <button
+            onClick={sendAnnouncement}
+            disabled={!announcementBody.trim() || busy}
+            className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40"
+          >
+            {busy ? 'Отправка...' : 'Отправить родителям'}
+          </button>
+        </div>
       </Modal>
 
       {/* Настройки */}
@@ -483,10 +559,11 @@ export default function DirectorTable({ data }: Props) {
   );
 }
 
-function EditStudentModal({ student, groups, data, onClose, onSaved, onDeleted }: {
+function EditStudentModal({ student, groups, data, onCertificate, onClose, onSaved, onDeleted }: {
   student: Student | null;
   groups: string[];
   data: AppData;
+  onCertificate: (s: Student) => void;
   onClose: () => void;
   onSaved: () => void;
   onDeleted: () => void;
@@ -504,7 +581,7 @@ function EditStudentModal({ student, groups, data, onClose, onSaved, onDeleted }
 
   async function save() {
     setBusy(true);
-    await supabase.from('students').update({
+    const { error } = await supabase.from('students').update({
       name: name.trim(),
       group_no: groupNo,
       balance: Math.max(0, balance),
@@ -513,13 +590,23 @@ function EditStudentModal({ student, groups, data, onClose, onSaved, onDeleted }
       ofp,
     }).eq('id', student!.id);
     setBusy(false);
+    if (error) {
+      console.error('student edit save failed', error);
+      alert('Не удалось сохранить карточку: ' + error.message);
+      return;
+    }
     onSaved();
   }
 
   async function remove() {
     setBusy(true);
-    await supabase.from('students').delete().eq('id', student!.id);
+    const { error } = await supabase.from('students').delete().eq('id', student!.id);
     setBusy(false);
+    if (error) {
+      console.error('student delete failed', error);
+      alert('Не удалось удалить ученика: ' + error.message);
+      return;
+    }
     onDeleted();
   }
 
@@ -574,7 +661,7 @@ function EditStudentModal({ student, groups, data, onClose, onSaved, onDeleted }
             />
           </div>
         </div>
-        <CertificateButton student={student} data={data} />
+        <CertificateButton student={student} onOpen={onCertificate} />
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={ofp} onChange={(e) => setOfp(e.target.checked)} className="w-5 h-5 accent-slate-900" />
           <span className="text-sm text-slate-700">Посещает ОФП</span>
@@ -587,22 +674,115 @@ function EditStudentModal({ student, groups, data, onClose, onSaved, onDeleted }
         >
           {busy ? 'Сохранение...' : 'Сохранить'}
         </button>
-        {!confirmDelete ? (
-          <button
-            onClick={() => setConfirmDelete(true)}
-            className="w-full border border-red-200 text-red-600 font-medium rounded-xl py-3 flex items-center justify-center gap-2"
-          >
-            <Trash2 size={16} /> Удалить ученика
-          </button>
-        ) : (
-          <button
-            onClick={remove}
-            disabled={busy}
-            className="w-full bg-red-600 text-white font-semibold rounded-xl py-3 flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            <Trash2 size={16} /> Точно удалить? Отменить нельзя
-          </button>
-        )}
+        <button
+          onClick={() => setConfirmDelete(true)}
+          disabled={busy}
+          className={confirmDelete
+            ? 'w-full bg-red-600 text-white font-semibold rounded-xl py-3 flex items-center justify-center gap-2 disabled:opacity-50'
+            : 'w-full border border-red-200 text-red-600 font-medium rounded-xl py-3 flex items-center justify-center gap-2'}
+        >
+          <Trash2 size={16} /> {confirmDelete ? 'Точно удалить? Отменить нельзя' : 'Удалить ученика'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function CertificateButton({ student, onOpen }: {
+  student: Student;
+  onOpen: (s: Student) => void;
+}) {
+  return (
+    <button
+      onClick={() => onOpen(student)}
+      className="w-full flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 py-2.5 text-sm font-semibold text-sky-700"
+    >
+      <Snowflake size={15} /> Оформить бумажную справку
+    </button>
+  );
+}
+
+/** Бумажная справка «Болел с — по»: «Не был» за дни болезни → «Болел ❄️»,
+ *  списанные занятия возвращаются в остаток, абонемент продлевается на дни болезни. */
+function CertificateModal({ student, data, onClose, onSaved }: {
+  student: Student | null;
+  data: AppData;
+  onClose: () => void;
+  onSaved: (msg: string) => void;
+}) {
+  const [from, setFrom] = useState(todayISO());
+  const [to, setTo] = useState(todayISO());
+  const [confirmed, setConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  if (!student) return null;
+
+  const affected = data.attendance.filter(
+    (a) => a.student_id === student.id && a.session_type === 'ice' &&
+      a.status === 'absent' && a.date >= from && a.date <= to,
+  );
+  const sickDays = affected.length > 0
+    ? affected.length
+    : Math.max(1, Math.floor((new Date(to + 'T00:00:00').getTime() - new Date(from + 'T00:00:00').getTime()) / 86400000) + 1);
+
+  async function save() {
+    if (!student || !confirmed || from > to) return;
+    setSaving(true);
+    try {
+      for (const row of affected) {
+        const { error } = await supabase.from('attendance').upsert({
+          id: row.id,
+          student_id: row.student_id,
+          date: row.date,
+          status: 'sick',
+          comment: row.comment,
+          session_type: 'ice',
+        }, { onConflict: 'student_id,date,session_type' });
+        if (error) throw error;
+      }
+      const { error: studentError } = await supabase.from('students').update({
+        balance: student.balance + affected.length,
+        sick_count: student.sick_count + affected.length,
+        sub_end: student.sub_end ? addDays(student.sub_end, sickDays) : student.sub_end,
+      }).eq('id', student.id);
+      if (studentError) throw studentError;
+      onSaved(`Справка сохранена: ${affected.length} зан. → «Болел ❄️», абонемент продлён на ${sickDays} дн.`);
+    } catch (e) {
+      alert('Не удалось сохранить справку: ' + (e instanceof Error ? e.message : 'неизвестная ошибка'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open title="❄️ Справка «Болел с — по»" onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600">
+          {student.name}. Отметки «Не был» за этот период станут «Болел ❄️»,
+          списанные занятия вернутся в остаток, а срок абонемента продлится на дни болезни.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-xs text-slate-500">Болел с
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" />
+          </label>
+          <label className="text-xs text-slate-500">по
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" />
+          </label>
+        </div>
+        <p className="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+          Найдено пропусков «Не был»: <b>{affected.length}</b> · Дней продления: <b>{sickDays}</b>
+        </p>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="w-4 h-4 accent-sky-600" />
+          Бумажная справка предоставлена
+        </label>
+        <button
+          onClick={save}
+          disabled={!confirmed || from > to || saving}
+          className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40"
+        >
+          {saving ? 'Сохранение...' : 'Сохранить справку'}
+        </button>
       </div>
     </Modal>
   );

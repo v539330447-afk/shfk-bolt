@@ -12,12 +12,10 @@ export default function LoginScreen({ onLogin, logo }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [hint, setHint] = useState(false);
-  const [runKey, setRunKey] = useState(0);
 
   async function login(raw: string) {
     const normalized = raw.trim().toUpperCase();
     if (!normalized || loading) return;
-    setRunKey((key) => key + 1);
     setError(null);
     setLoading(true);
     try {
@@ -71,9 +69,9 @@ export default function LoginScreen({ onLogin, logo }: Props) {
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 via-white to-blue-50 flex flex-col items-center justify-center px-6 text-sky-950">
       <div className="w-full max-w-sm">
+        <div className="skate-glide text-3xl mb-1 select-none" aria-hidden="true">⛸️</div>
         <div className="flex flex-col items-center mb-8">
           {logo ? <img src={logo} alt="Логотип клуба" className="w-24 h-24 rounded-3xl object-contain bg-white shadow-sm border border-sky-100 mb-4 p-2" /> : <div className="w-24 h-24 rounded-3xl bg-sky-100 flex items-center justify-center mb-4"><Snowflake size={42} className="text-sky-500" /></div>}
-          <div key={runKey} className="skate-run text-sky-500 mb-2" aria-hidden="true"><Snowflake size={30} /></div>
           <h1 className="text-2xl font-bold tracking-tight">Спортивная секция</h1>
           <p className="text-sky-700/70 text-sm mt-2 text-center">Войдите по персональному коду, чтобы открыть свой кабинет</p>
         </div>

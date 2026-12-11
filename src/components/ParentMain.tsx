@@ -17,7 +17,8 @@ export default function ParentMain({ student, data }: Props) {
   });
   const expired = student.balance <= 0 || isSubExpired(student);
   const left = daysLeft(student.sub_end);
-  const lastLesson = !expired && (student.balance === 1 || left === 0);
+  const isTrainingDayToday = [1, 4].includes(new Date().getDay());
+  const lastLesson = !expired && isTrainingDayToday && (student.balance === 1 || left === 0);
   const warning = !expired && !lastLesson && (student.balance <= 2 || left <= 7);
   const announcements = data.announcements.filter((announcement) => announcement.group_no == null || announcement.group_no === student.group_no).filter((announcement) => !acknowledged.includes(announcement.id)).slice(0, 3);
 
@@ -48,7 +49,7 @@ export default function ParentMain({ student, data }: Props) {
       ))}
 
       {expired && <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-4 flex gap-3 items-start"><AlertTriangle size={20} className="mt-0.5 flex-shrink-0" /><div><p className="font-semibold">Абонемент закончился</p><p className="text-sm">Продлите абонемент у тренера или директора.</p></div></div>}
-      {lastLesson && <div className="bg-sky-100 border border-sky-300 text-sky-900 rounded-2xl p-4 flex gap-3 items-start"><AlertTriangle size={20} className="mt-0.5 flex-shrink-0" /><div><p className="font-semibold">У вас сегодня последнее занятие!</p><p className="text-sm">Просим оплатить продление абонемента.</p></div></div>}
+      {lastLesson && <div className="bg-sky-100 border border-sky-300 text-sky-900 rounded-2xl p-4 flex gap-3 items-start"><AlertTriangle size={20} className="mt-0.5 flex-shrink-0" /><div><p className="font-semibold">Сегодня последнее занятие — просим оплатить</p><p className="text-sm">Продлите абонемент у тренера или директора.</p></div></div>}
       {warning && <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 flex gap-3 items-start"><AlertTriangle size={20} className="mt-0.5 flex-shrink-0" /><div><p className="font-semibold">Скоро закончится абонемент</p><p className="text-sm">{student.balance <= 2 ? `Осталось ${student.balance} занятия.` : `До окончания срока ${left} дн.`}</p></div></div>}
 
       <div className="bg-gradient-to-br from-sky-600 to-blue-500 text-white rounded-3xl p-5 shadow-lg shadow-sky-200">
