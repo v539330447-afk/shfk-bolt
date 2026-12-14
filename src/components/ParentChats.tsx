@@ -99,6 +99,7 @@ export default function ParentChats({ student, data, isCoach }: Props) {
                 <p className="whitespace-pre-wrap">{m.body}</p>
                 <p className={`text-[10px] mt-1 ${mine ? 'text-slate-700/70' : 'text-slate-400'}`}>
                   {new Date(m.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                  {mine && ' · ✓ Отправлено'}
                 </p>
               </div>
             </div>

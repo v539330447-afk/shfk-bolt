@@ -48,6 +48,7 @@ export default function DirectorTable({ data }: Props) {
   const [announcementGroup, setAnnouncementGroup] = useState<number | null>(null);
   const [announcementBody, setAnnouncementBody] = useState('');
   const [certificateFor, setCertificateFor] = useState<Student | null>(null);
+  const [extraFor, setExtraFor] = useState<Student | null>(null);
 
   const settings = data.settings;
   const priceOf: Record<PaymentKind, number> = {
@@ -130,6 +131,7 @@ export default function DirectorTable({ data }: Props) {
       }
       setPayModal(null);
       showToast('Оплата сохранена в базу');
+      await data.refresh();
     } catch (e) {
       alert('Ошибка сохранения оплаты: ' + (e instanceof Error ? e.message : 'неизвестная'));
     } finally {
@@ -254,6 +256,7 @@ export default function DirectorTable({ data }: Props) {
     setNewName('');
     setAddOpen(false);
     showToast('Ученик добавлен');
+    await data.refresh();
   }
 
   const visited = (id: string) => data.attendance.filter((a) => a.student_id === id && a.status === 'present' && a.session_type === 'ice').length;
@@ -372,6 +375,12 @@ export default function DirectorTable({ data }: Props) {
                         className="text-[11px] font-semibold rounded-lg px-2.5 py-1.5 bg-blue-50 text-blue-700"
                       >
                         + ОФП абон.
+                      </button>
+                      <button
+                        onClick={() => setExtraFor(s)}
+                        className="text-[11px] font-semibold rounded-lg px-2.5 py-1.5 bg-amber-100 text-amber-700"
+                      >
+                        + Подкатка
                       </button>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-1">Тип: {s.sub_type === 'none' ? '—' : s.sub_type}</p>
@@ -532,6 +541,15 @@ export default function DirectorTable({ data }: Props) {
           </button>
         </div>
       </Modal>
+
+      {/* Назначение подкатки директором */}
+      <AssignExtraModal
+        key={extraFor?.id ?? 'none'}
+        student={extraFor}
+        data={data}
+        onClose={() => setExtraFor(null)}
+        onSaved={(msg) => { setExtraFor(null); showToast(msg); }}
+      />
 
       {/* Настройки */}
       {settings && (
@@ -764,6 +782,7 @@ function CertificateModal({ student, data, onClose, onSaved }: {
       }).eq('id', student.id);
       if (studentError) throw studentError;
       onSaved(`Справка сохранена: ${affected.length} зан. → «Болел ❄️», абонемент продлён на ${sickDays} дн.`);
+      await data.refresh();
     } catch (e) {
       alert('Не удалось сохранить справку: ' + (e instanceof Error ? e.message : 'неизвестная ошибка'));
     } finally {
@@ -799,6 +818,68 @@ function CertificateModal({ student, data, onClose, onSaved }: {
           className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40"
         >
           {saving ? 'Сохранение...' : 'Сохранить справку'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function AssignExtraModal({ student, data, onClose, onSaved }: {
+  student: Student | null;
+  data: AppData;
+  onClose: () => void;
+  onSaved: (msg: string) => void;
+}) {
+  const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState('18:00');
+  const [duration, setDuration] = useState<30 | 45 | 60>(60);
+  const [busy, setBusy] = useState(false);
+
+  if (!student) return null;
+
+  async function assign() {
+    if (!student) return;
+    setBusy(true);
+    const { error } = await supabase.from('extra_requests').insert({
+      student_id: student.id,
+      requested_date: date,
+      requested_time: time,
+      duration,
+      comment: 'Назначено директором',
+      status: 'confirmed',
+    });
+    setBusy(false);
+    if (error) {
+      console.error('assign extra failed', error);
+      alert('Не удалось назначить подкатку: ' + error.message);
+      return;
+    }
+    await data.refresh();
+    onSaved(`Подкатка назначена: ${student.name}, ${formatDate(date)} ${time}`);
+  }
+
+  return (
+    <Modal open title="Назначить подкатку" onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600">{student.name}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-xs text-slate-500">Дата
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" />
+          </label>
+          <label className="text-xs text-slate-500">Время
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" />
+          </label>
+        </div>
+        <div>
+          <p className="text-sm text-slate-600 mb-1.5">Длительность</p>
+          <div className="flex gap-2">
+            {([30, 45, 60] as const).map((d) => (
+              <button key={d} onClick={() => setDuration(d)} className={`flex-1 py-2 rounded-xl text-sm font-semibold ${duration === d ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{d} мин</button>
+            ))}
+          </div>
+        </div>
+        <button onClick={assign} disabled={busy} className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40">
+          {busy ? 'Сохранение...' : 'Назначить'}
         </button>
       </div>
     </Modal>

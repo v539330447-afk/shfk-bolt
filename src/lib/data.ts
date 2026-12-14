@@ -18,15 +18,42 @@ export interface AppData {
   refresh: () => Promise<void>;
 }
 
+const DATA_CACHE_KEY = 'section-data-cache';
+
+interface DataCache {
+  students: Student[];
+  settings: Settings | null;
+  attendance: Attendance[];
+  payments: Payment[];
+  extras: ExtraRequest[];
+  medical: MedicalNote[];
+  messages: Message[];
+  announcements: Announcement[];
+}
+
+function readDataCache(): Partial<DataCache> {
+  try {
+    const raw = localStorage.getItem(DATA_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Partial<DataCache>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDataCache(d: DataCache) {
+  try { localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(d)); } catch { /* quota */ }
+}
+
 export function useAppData(): AppData {
-  const [students, setStudents] = useState<Student[]>([]);
-  const [settings, setSettings] = useState<Settings | null>(() => readSettingsCache());
-  const [attendance, setAttendance] = useState<Attendance[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [extras, setExtras] = useState<ExtraRequest[]>([]);
-  const [medical, setMedical] = useState<MedicalNote[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const cached = readDataCache();
+  const [students, setStudents] = useState<Student[]>(cached.students ?? []);
+  const [settings, setSettings] = useState<Settings | null>(() => cached.settings ?? readSettingsCache());
+  const [attendance, setAttendance] = useState<Attendance[]>(cached.attendance ?? []);
+  const [payments, setPayments] = useState<Payment[]>(cached.payments ?? []);
+  const [extras, setExtras] = useState<ExtraRequest[]>(cached.extras ?? []);
+  const [medical, setMedical] = useState<MedicalNote[]>(cached.medical ?? []);
+  const [messages, setMessages] = useState<Message[]>(cached.messages ?? []);
+  const [announcements, setAnnouncements] = useState<Announcement[]>(cached.announcements ?? []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +83,16 @@ export function useAppData(): AppData {
       setMessages(ms.data ?? []);
       setAnnouncements(an.data ?? []);
       setError(null);
+      writeDataCache({
+        students: st.data ?? [],
+        settings: nextSettings,
+        attendance: at.data ?? [],
+        payments: pa.data ?? [],
+        extras: ex.data ?? [],
+        medical: md.data ?? [],
+        messages: ms.data ?? [],
+        announcements: an.data ?? [],
+      });
     } catch (cause) {
       console.error('app data refresh failed', cause);
       setError('Не удалось обновить данные. Проверьте соединение.');
@@ -65,6 +102,13 @@ export function useAppData(): AppData {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  // Автосинхронизация при появлении сети (офлайн на катке)
+  useEffect(() => {
+    const onOnline = () => { refresh(); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [refresh]);
 
   useEffect(() => {
     const channel = supabase

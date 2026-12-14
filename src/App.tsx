@@ -83,6 +83,11 @@ export default function App() {
         setRole('parent');
         setFamilyIds(fam.length > 0 ? fam : savedStudent ? [savedStudent] : []);
         setActiveStudentId(fam[0] ?? savedStudent ?? null);
+      } else if (savedRole === 'coach' || savedRole === 'director') {
+        const savedGroup = localStorage.getItem(COACH_GROUP_KEY);
+        setRole(savedRole);
+        setCoachGroup(savedRole === 'coach' && savedGroup ? Number(savedGroup) : null);
+        setTab(savedRole === 'coach' ? 'journal' : 'main');
       }
       if (!cancelled) setReady(true);
     })();
@@ -97,6 +102,7 @@ export default function App() {
     setTab(nextRole === 'coach' ? 'journal' : 'main');
     localStorage.setItem(ROLE_KEY, nextRole);
     if (nextCoachGroup != null) localStorage.setItem(COACH_GROUP_KEY, String(nextCoachGroup));
+    else if (nextRole !== 'coach') localStorage.removeItem(COACH_GROUP_KEY);
     if (nextRole === 'parent' && nextStudent) {
       setActiveStudentId(nextStudent);
       const fam = familyIds.includes(nextStudent) ? familyIds : [...familyIds, nextStudent];

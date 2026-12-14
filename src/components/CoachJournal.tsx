@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, Snowflake } from 'lucide-react';
+import { CalendarDays, Dumbbell, Plus, Snowflake } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import Calendar from '@/components/Calendar';
 import Modal from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
 import type { AppData } from '@/lib/data';
-import type { AttendanceStatus, SessionType, Student } from '@/lib/types';
+import type { Attendance, AttendanceStatus, SessionType, Student } from '@/lib/types';
 import { addDays, daysLeft, formatDate, longDate, nearestTrainingDate, todayISO } from '@/lib/utils';
 
 interface Props {
@@ -37,6 +37,20 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
   const [scope, setScope] = useState<Scope>(coachGroup === 1 || asGuest ? 'all' : (coachGroup ?? 1) as Scope);
   const [session, setSession] = useState<SessionType>('ice');
   const [saving, setSaving] = useState(false);
+  const [localAttendance, setLocalAttendance] = useState<Record<string, Attendance>>({});
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignStudent, setAssignStudent] = useState('');
+  const [assignDate, setAssignDate] = useState(todayISO());
+  const [assignTime, setAssignTime] = useState('18:00');
+  const [assignDuration, setAssignDuration] = useState<30 | 45 | 60>(60);
+
+  const upcomingExtras = useMemo(() => {
+    const today = todayISO();
+    return data.extras
+      .filter((e) => e.requested_date >= today && e.status !== 'done')
+      .sort((a, b) => a.requested_date.localeCompare(b.requested_date) || (a.requested_time || '').localeCompare(b.requested_time || ''))
+      .slice(0, 5);
+  }, [data.extras]);
 
   const groups = [
     data.settings?.group1 || GROUP_NAMES[0],
@@ -51,14 +65,14 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
   }, [asGuest, data.students, scope, session]);
 
   const byDate = useMemo(() => {
-    const map = new Map<string, Map<string, typeof data.attendance[number]>>();
-    for (const attendance of data.attendance) {
+    const map = new Map<string, Map<string, Attendance>>();
+    for (const attendance of [...data.attendance, ...Object.values(localAttendance)]) {
       if (attendance.session_type !== session) continue;
       if (!map.has(attendance.date)) map.set(attendance.date, new Map());
       map.get(attendance.date)!.set(attendance.student_id, attendance);
     }
     return map;
-  }, [data.attendance, session]);
+  }, [data.attendance, localAttendance, session]);
 
   function charge(status: AttendanceStatus | undefined): number {
     if (session !== 'ice' || !status) return 0;
@@ -82,14 +96,19 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
       session_type: session,
       comment: existing?.comment ?? '',
     };
-    const { error: attendanceError } = await supabase
+      const { data: upserted, error: attendanceError } = await supabase
       .from('attendance')
-      .upsert(payload, { onConflict: 'student_id,date,session_type' });
+      .upsert(payload, { onConflict: 'student_id,date,session_type' })
+      .select();
     if (attendanceError) {
       console.error('attendance save failed', attendanceError);
       alert('Не удалось сохранить отметку. Попробуйте ещё раз.');
       setSaving(false);
       return;
+    }
+    // Мгновенная подсветка кнопки до прихода данных из базы
+    if (upserted && upserted[0]) {
+      setLocalAttendance((prev) => ({ ...prev, [`${student.id}|${date}|${session}`]: upserted[0] }));
     }
 
     if (session === 'ice' && (balanceDelta !== 0 || attendedDelta !== 0 || sickDelta !== 0)) {
@@ -104,6 +123,7 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
       }
     }
     setSaving(false);
+    await data.refresh();
   }
 
   async function saveComment(student: Student, comment: string) {
@@ -119,6 +139,25 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
       console.error('comment save failed', error);
       alert('Не удалось сохранить комментарий.');
     }
+  }
+
+  async function assignExtra() {
+    if (!assignStudent) return;
+    const { error } = await supabase.from('extra_requests').insert({
+      student_id: assignStudent,
+      requested_date: assignDate,
+      requested_time: assignTime,
+      duration: assignDuration,
+      comment: 'Назначено тренером/директором',
+      status: 'confirmed',
+    });
+    if (error) {
+      console.error('assign extra failed', error);
+      alert('Не удалось назначить подкатку: ' + error.message);
+      return;
+    }
+    setAssignOpen(false);
+    await data.refresh();
   }
 
   async function paySingle(student: Student) {
@@ -186,6 +225,7 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
     }
     setSaving(false);
     setCertificateFor(null);
+    await data.refresh();
   }
 
   function expiryNotice(student: Student) {
@@ -228,6 +268,32 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
       )}
 
       {session === 'ofp' && <p className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-xl px-3 py-2">Режим ОФП: отметки ведутся отдельно, занятия абонемента не списываются.</p>}
+
+      {/* Ближайшие подкатки */}
+      <div className="bg-white rounded-2xl border border-sky-100 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-semibold text-sky-950 flex items-center gap-2"><Dumbbell size={16} className="text-sky-500" />Ближайшие подкатки</p>
+          <button onClick={() => { setAssignStudent(visible[0]?.id ?? ''); setAssignDate(todayISO()); setAssignTime('18:00'); setAssignDuration(60); setAssignOpen(true); }} className="flex items-center gap-1 rounded-xl bg-sky-600 text-white text-xs font-semibold px-3 py-2">
+            <Plus size={13} /> Назначить подкатку
+          </button>
+        </div>
+        {upcomingExtras.length === 0 ? (
+          <p className="text-xs text-sky-500 mt-2">Ближайших подкаток нет.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-sky-50">
+            {upcomingExtras.map((e) => {
+              const s = data.students.find((st) => st.id === e.student_id);
+              return (
+                <li key={e.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <span className="text-sky-900 font-medium">{formatDate(e.requested_date)} {e.requested_time || '—'}</span>
+                  <span className="flex-1 min-w-0 truncate text-sky-700">{s?.name ?? 'Ученик'}</span>
+                  <span className="text-xs text-sky-500 flex-shrink-0">{e.duration ?? 60} мин</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
       <div className="space-y-3">
         {visible.length === 0 && <p className="text-center text-sm text-sky-500 bg-white rounded-2xl border border-sky-100 p-6">Нет учеников для показа.</p>}
@@ -281,6 +347,33 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
           </div>
           <label className="flex items-center gap-2 text-sm text-sky-900"><input type="checkbox" checked={certificateConfirmed} onChange={(event) => setCertificateConfirmed(event.target.checked)} className="h-4 w-4 accent-sky-600" /> Справка предоставлена</label>
           <button onClick={applyCertificate} disabled={!certificateConfirmed || certificateFrom > certificateTo || saving} className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40">Сохранить справку</button>
+        </div>
+      </Modal>
+
+      <Modal open={assignOpen} title="Назначить подкатку" onClose={() => setAssignOpen(false)}>
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm text-slate-600">Ученик</label>
+            <select value={assignStudent} onChange={(e) => setAssignStudent(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5 text-sm">
+              <option value="">Выберите ученика</option>
+              {visible.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs text-slate-500">Дата<input type="date" value={assignDate} onChange={(e) => setAssignDate(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" /></label>
+            <label className="text-xs text-slate-500">Время<input type="time" value={assignTime} onChange={(e) => setAssignTime(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" /></label>
+          </div>
+          <div>
+            <p className="text-sm text-slate-600 mb-1.5">Длительность</p>
+            <div className="flex gap-2">
+              {([30, 45, 60] as const).map((d) => (
+                <button key={d} onClick={() => setAssignDuration(d)} className={`flex-1 py-2 rounded-xl text-sm font-semibold ${assignDuration === d ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{d} мин</button>
+              ))}
+            </div>
+          </div>
+          <button onClick={assignExtra} disabled={!assignStudent} className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40">
+            Назначить
+          </button>
         </div>
       </Modal>
     </div>
