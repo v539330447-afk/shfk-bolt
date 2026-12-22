@@ -4,7 +4,7 @@ export type AttendanceStatus = 'present' | 'absent' | 'sick';
 export type SessionType = 'ice' | 'ofp';
 export type ExtraStatus = 'new' | 'confirmed' | 'done';
 export type MedicalStatus = 'pending' | 'approved' | 'rejected';
-export type MessageThread = 'coach' | 'director';
+export type MessageThread = 'coach' | 'director' | 'director_coach';
 export type MessageSender = 'parent' | 'coach' | 'director';
 export type AnnouncementType = 'Перенос тренировки' | 'Отмена занятия' | 'Важное объявление';
 
@@ -100,10 +100,12 @@ export interface Announcement {
 
 export interface Message {
   id: string;
-  student_id: string;
+  student_id: string | null;
   thread: MessageThread;
   sender: MessageSender;
+  recipient: MessageSender | null;
   body: string;
+  read_at: string | null;
   created_at: string;
 }
 

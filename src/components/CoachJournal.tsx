@@ -3,6 +3,7 @@ import { CalendarDays, Dumbbell, Plus, Snowflake } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import Calendar from '@/components/Calendar';
 import Modal from '@/components/Modal';
+import { useUndo } from '@/components/UndoBar';
 import { supabase } from '@/lib/supabase';
 import type { AppData } from '@/lib/data';
 import type { Attendance, AttendanceStatus, SessionType, Student } from '@/lib/types';
@@ -38,6 +39,10 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
   const [session, setSession] = useState<SessionType>('ice');
   const [saving, setSaving] = useState(false);
   const [localAttendance, setLocalAttendance] = useState<Record<string, Attendance>>({});
+  const { push: pushUndo, bar: undoBar } = useUndo();
+  // Черновик отметок за выбранный день: применяется по кнопке «Сохранить»
+  const [draft, setDraft] = useState<Record<string, AttendanceStatus>>({});
+  const [draftSaved, setDraftSaved] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignStudent, setAssignStudent] = useState('');
   const [assignDate, setAssignDate] = useState(todayISO());
@@ -81,49 +86,102 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
 
   async function mark(student: Student, status: AttendanceStatus) {
     const existing = byDate.get(date)?.get(student.id);
-    if (existing?.status === status) return;
-    const previousStatus = existing?.status;
-    const balanceDelta = charge(previousStatus) - charge(status);
-    const attendedDelta = (status === 'present' ? 1 : 0) - (previousStatus === 'present' ? 1 : 0);
-    const sickDelta = (status === 'sick' ? 1 : 0) - (previousStatus === 'sick' ? 1 : 0);
-
-    setSaving(true);
-    const payload = {
-      ...(existing ? { id: existing.id } : {}),
-      student_id: student.id,
-      date,
-      status,
-      session_type: session,
-      comment: existing?.comment ?? '',
-    };
-      const { data: upserted, error: attendanceError } = await supabase
-      .from('attendance')
-      .upsert(payload, { onConflict: 'student_id,date,session_type' })
-      .select();
-    if (attendanceError) {
-      console.error('attendance save failed', attendanceError);
-      alert('Не удалось сохранить отметку. Попробуйте ещё раз.');
-      setSaving(false);
+    const effective = draft[student.id] ?? existing?.status;
+    if (effective === status) {
+      setDraft((prev) => { const next = { ...prev }; delete next[student.id]; return next; });
       return;
     }
-    // Мгновенная подсветка кнопки до прихода данных из базы
-    if (upserted && upserted[0]) {
-      setLocalAttendance((prev) => ({ ...prev, [`${student.id}|${date}|${session}`]: upserted[0] }));
-    }
+    // Мгновенная подсветка кнопки до сохранения
+    setDraft((prev) => ({ ...prev, [student.id]: status }));
+    setDraftSaved(false);
+  }
 
-    if (session === 'ice' && (balanceDelta !== 0 || attendedDelta !== 0 || sickDelta !== 0)) {
-      const { error: studentError } = await supabase.from('students').update({
-        balance: Math.max(0, student.balance + balanceDelta),
-        attended_count: Math.max(0, student.attended_count + attendedDelta),
-        sick_count: Math.max(0, student.sick_count + sickDelta),
-      }).eq('id', student.id);
-      if (studentError) {
-        console.error('student counters save failed', studentError);
-        alert('Отметка сохранена, но счётчик обновить не удалось.');
+  /** Сохраняет все черновые отметки дня; возвращает предыдущее состояние по «Отменить» */
+  async function saveJournal() {
+    const entries = Object.entries(draft);
+    if (entries.length === 0) return;
+    setSaving(true);
+    const reverts: { student: Student; attendance: Attendance | undefined; newStatus: AttendanceStatus }[] = [];
+    let failed = false;
+    for (const [studentId, status] of entries) {
+      const student = visible.find((s) => s.id === studentId);
+      if (!student) continue;
+      const existing = byDate.get(date)?.get(student.id);
+      const previousStatus = existing?.status;
+      const balanceDelta = charge(previousStatus) - charge(status);
+      const attendedDelta = (status === 'present' ? 1 : 0) - (previousStatus === 'present' ? 1 : 0);
+      const sickDelta = (status === 'sick' ? 1 : 0) - (previousStatus === 'sick' ? 1 : 0);
+      const payload = {
+        ...(existing ? { id: existing.id } : {}),
+        student_id: student.id,
+        date,
+        status,
+        session_type: session,
+        comment: existing?.comment ?? '',
+      };
+      const { data: upserted, error: attendanceError } = await supabase
+        .from('attendance')
+        .upsert(payload, { onConflict: 'student_id,date,session_type' })
+        .select();
+      if (attendanceError) {
+        console.error('attendance save failed', attendanceError);
+        alert('Не удалось сохранить отметку: ' + attendanceError.message);
+        failed = true;
+        continue;
       }
+      if (upserted && upserted[0]) {
+        setLocalAttendance((prev) => ({ ...prev, [`${student.id}|${date}|${session}`]: upserted[0] }));
+      }
+      if (session === 'ice' && (balanceDelta !== 0 || attendedDelta !== 0 || sickDelta !== 0)) {
+        const { error: studentError } = await supabase.from('students').update({
+          balance: Math.max(0, student.balance + balanceDelta),
+          attended_count: Math.max(0, student.attended_count + attendedDelta),
+          sick_count: Math.max(0, student.sick_count + sickDelta),
+        }).eq('id', student.id);
+        if (studentError) {
+          console.error('student counters save failed', studentError);
+          alert('Отметка сохранена, но счётчик обновить не удалось: ' + studentError.message);
+        }
+      }
+      reverts.push({ student, attendance: existing, newStatus: status });
     }
     setSaving(false);
+    setDraft({});
+    setDraftSaved(true);
+    setTimeout(() => setDraftSaved(false), 2500);
     await data.refresh();
+    if (reverts.length > 0 && !failed) {
+      const sessionType = session;
+      const dateIso = date;
+      pushUndo({
+        label: `Отметки за ${formatDate(dateIso)} сохранены`,
+        revert: async () => {},
+        undo: async () => {
+          for (const r of reverts) {
+            const payload = {
+              ...(r.attendance ? { id: r.attendance.id } : {}),
+              student_id: r.student.id,
+              date: dateIso,
+              status: r.attendance?.status ?? 'absent',
+              session_type: sessionType,
+              comment: r.attendance?.comment ?? '',
+            };
+            const prevStatus = r.attendance?.status;
+            const cur = r.newStatus;
+            const balanceBack = charge(prevStatus) - charge(cur);
+            const { error } = await supabase
+              .from('attendance')
+              .upsert(payload, { onConflict: 'student_id,date,session_type' });
+            if (!error && sessionType === 'ice' && balanceBack !== 0) {
+              await supabase.from('students').update({
+                balance: Math.max(0, r.student.balance + balanceBack),
+              }).eq('id', r.student.id);
+            }
+          }
+          await data.refresh();
+        },
+      });
+    }
   }
 
   async function saveComment(student: Student, comment: string) {
@@ -299,6 +357,8 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
         {visible.length === 0 && <p className="text-center text-sm text-sky-500 bg-white rounded-2xl border border-sky-100 p-6">Нет учеников для показа.</p>}
         {visible.map((student) => {
           const record = dayMarks?.get(student.id);
+          const effectiveStatus = draft[student.id] ?? record?.status;
+          const hasDraft = draft[student.id] !== undefined && draft[student.id] !== record?.status;
           const notice = expiryNotice(student);
           const groupIndex = Math.max(0, Math.min(2, student.group_no - 1));
           return (
@@ -315,7 +375,7 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
               {notice && <div className={`mb-3 rounded-xl border px-3 py-2 text-xs font-semibold ${notice.cls}`}>{notice.label}</div>}
               <div className="grid grid-cols-3 gap-2">
                 {STATUS_BTNS.map((button) => (
-                  <button key={button.id} onClick={() => mark(student, button.id)} disabled={saving} className={`py-3 rounded-xl font-semibold text-sm transition-all active:scale-95 disabled:opacity-50 ${record?.status === button.id ? `${button.cls} text-white shadow-md` : 'bg-white/80 text-sky-800 border border-white'}`}>
+                  <button key={button.id} onClick={() => mark(student, button.id)} className={`py-3 rounded-xl font-semibold text-sm transition-all active:scale-95 ${effectiveStatus === button.id ? `${button.cls} text-white shadow-md ${hasDraft ? 'ring-2 ring-sky-900 ring-offset-1' : ''}` : 'bg-white/80 text-sky-800 border border-white'}`}>
                     {button.label}
                   </button>
                 ))}
@@ -327,6 +387,27 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
             </div>
           );
         })}
+      </div>
+
+      {/* Сохранить отметки дня + подтверждение */}
+      <div className="sticky bottom-20 flex flex-col gap-2">
+        {Object.keys(draft).length > 0 && (
+          <p className="text-center text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Есть несохранённые отметки: {Object.keys(draft).length}
+          </p>
+        )}
+        {draftSaved && (
+          <p className="text-center text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+              Отметки сохранены
+          </p>
+        )}
+        <button
+          onClick={saveJournal}
+          disabled={saving || Object.keys(draft).length === 0}
+          className="w-full bg-sky-600 text-white font-semibold rounded-2xl py-3.5 shadow-lg disabled:opacity-40"
+        >
+          {saving ? 'Сохранение...' : 'Сохранить отметки'}
+        </button>
       </div>
 
       <Modal open={calendarOpen} title="Выбор даты тренировки" onClose={() => setCalendarOpen(false)}>
@@ -349,6 +430,7 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
           <button onClick={applyCertificate} disabled={!certificateConfirmed || certificateFrom > certificateTo || saving} className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40">Сохранить справку</button>
         </div>
       </Modal>
+      {undoBar}
 
       <Modal open={assignOpen} title="Назначить подкатку" onClose={() => setAssignOpen(false)}>
         <div className="space-y-4">

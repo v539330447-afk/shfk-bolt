@@ -11,7 +11,7 @@ import CoachJournal from '@/components/CoachJournal';
 import CoachExtras from '@/components/CoachExtras';
 import DirectorTable from '@/components/DirectorTable';
 import DirectorNotes from '@/components/DirectorNotes';
-import { DirectorChats, CoachChats as CoachChatWrapperBase } from '@/components/DirectorChats';
+import DirectorChats from '@/components/DirectorChats';
 import InstallPrompt from '@/components/InstallPrompt';
 import { supabase } from '@/lib/supabase';
 import { useAppData } from '@/lib/data';
@@ -214,7 +214,7 @@ export default function App() {
         case 'extras':
           return <CoachExtras data={data} />;
         case 'chats':
-          return <CoachChatWrapperBase data={data} asDirector={false} />;
+          return <DirectorChats data={data} asDirector={false} />;
         default:
           return null;
       }

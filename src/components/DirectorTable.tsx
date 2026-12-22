@@ -4,6 +4,7 @@ import Avatar from '@/components/Avatar';
 import Modal from '@/components/Modal';
 import QRView from '@/components/QRView';
 import SettingsModal from '@/components/SettingsModal';
+import { useUndo } from '@/components/UndoBar';
 import { supabase } from '@/lib/supabase';
 import type { AppData } from '@/lib/data';
 import type { AnnouncementType, PaymentKind, Student } from '@/lib/types';
@@ -132,6 +133,38 @@ export default function DirectorTable({ data }: Props) {
       setPayModal(null);
       showToast('Оплата сохранена в базу');
       await data.refresh();
+      pushUndo({
+        label: `${student.name} · ${PAY_LABELS[kind]} ${formatMoney(amount)}`,
+        revert: async () => {},
+        undo: async () => {
+          // Ищем последнюю оплату этого типа и удаляем её вместе с эффектами
+          const { data: last } = await supabase
+            .from('payments')
+            .select('id')
+            .eq('student_id', student.id)
+            .eq('kind', kind)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (last) {
+            await supabase.from('payments').delete().eq('id', last.id);
+          }
+          const restore: Record<string, unknown> = {
+            balance: student.balance,
+            sub_end: student.sub_end,
+          };
+          if (kind === 'A8' || kind === 'A4') {
+            restore.sub_type = student.sub_type;
+            restore.paid_date = student.paid_date;
+          } else if (kind === 'ofp_sub' || kind === 'ofp') {
+            restore.ofp = student.ofp;
+          } else if (kind.startsWith('extra')) {
+            restore.extra_paid = student.extra_paid;
+          }
+          await supabase.from('students').update(restore).eq('id', student.id);
+          await data.refresh();
+        },
+      });
     } catch (e) {
       alert('Ошибка сохранения оплаты: ' + (e instanceof Error ? e.message : 'неизвестная'));
     } finally {
