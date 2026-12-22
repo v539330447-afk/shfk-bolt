@@ -2,7 +2,7 @@ export type SubType = 'none' | 'A8' | 'A4' | 'R';
 export type PaymentKind = 'A8' | 'A4' | 'R' | 'extra30' | 'extra45' | 'extra60' | 'ofp' | 'ofp_sub';
 export type AttendanceStatus = 'present' | 'absent' | 'sick';
 export type SessionType = 'ice' | 'ofp';
-export type ExtraStatus = 'new' | 'confirmed' | 'done';
+export type ExtraStatus = 'new' | 'confirmed' | 'done' | 'no_show' | 'cancelled' | 'pending_reschedule';
 export type MedicalStatus = 'pending' | 'approved' | 'rejected';
 export type MessageThread = 'coach' | 'director' | 'director_coach';
 export type MessageSender = 'parent' | 'coach' | 'director';
@@ -23,6 +23,7 @@ export interface Student {
   extra_paid: boolean;
   group_no: number;
   ofp: boolean;
+  extra_only: boolean;
   created_at: string;
 }
 
@@ -76,6 +77,12 @@ export interface ExtraRequest {
   duration: number;
   status: ExtraStatus;
   paid: boolean;
+  coach_no: number | null;
+  reschedule_date: string | null;
+  reschedule_time: string | null;
+  reschedule_comment: string;
+  reschedule_by: 'parent' | 'coach' | 'director' | null;
+  reschedule_status: 'pending' | 'approved' | 'declined' | null;
   created_at: string;
 }
 
@@ -110,3 +117,13 @@ export interface Message {
 }
 
 export type Role = 'parent' | 'coach' | 'director';
+
+export interface ScheduleSlot {
+  id: string;
+  day_of_week: number;
+  time: string;
+  group_no: number | null;
+  title: string;
+  approved: boolean;
+  created_at: string;
+}

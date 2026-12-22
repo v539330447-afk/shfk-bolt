@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import type {
-  Announcement, Attendance, ExtraRequest, MedicalNote, Message, Payment, Settings, Student,
+  Announcement, Attendance, ExtraRequest, MedicalNote, Message, Payment, ScheduleSlot, Settings, Student,
 } from './types';
 
 export interface AppData {
@@ -13,6 +13,7 @@ export interface AppData {
   medical: MedicalNote[];
   messages: Message[];
   announcements: Announcement[];
+  schedule: ScheduleSlot[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -25,10 +26,11 @@ interface DataCache {
   settings: Settings | null;
   attendance: Attendance[];
   payments: Payment[];
-  extras: ExtraRequest[];
+        extras: ExtraRequest[];
   medical: MedicalNote[];
   messages: Message[];
   announcements: Announcement[];
+  schedule: ScheduleSlot[];
 }
 
 function readDataCache(): Partial<DataCache> {
@@ -54,12 +56,13 @@ export function useAppData(): AppData {
   const [medical, setMedical] = useState<MedicalNote[]>(cached.medical ?? []);
   const [messages, setMessages] = useState<Message[]>(cached.messages ?? []);
   const [announcements, setAnnouncements] = useState<Announcement[]>(cached.announcements ?? []);
+  const [schedule, setSchedule] = useState<ScheduleSlot[]>(cached.schedule ?? []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [st, se, at, pa, ex, md, ms, an] = await Promise.all([
+      const [st, se, at, pa, ex, md, ms, an, sc] = await Promise.all([
         supabase.from('students').select('*').order('group_no').order('name'),
         supabase.from('settings').select('*').eq('id', 1).maybeSingle(),
         supabase.from('attendance').select('*'),
@@ -68,8 +71,9 @@ export function useAppData(): AppData {
         supabase.from('medical_notes').select('*').order('created_at', { ascending: false }),
         supabase.from('messages').select('*').order('created_at'),
         supabase.from('announcements').select('*').order('created_at', { ascending: false }),
+        supabase.from('schedule').select('*').order('day_of_week'),
       ]);
-      for (const r of [st, se, at, pa, ex, md, ms, an]) {
+      for (const r of [st, se, at, pa, ex, md, ms, an, sc]) {
         if (r.error) throw r.error;
       }
       setStudents(st.data ?? []);
@@ -82,6 +86,7 @@ export function useAppData(): AppData {
       setMedical(md.data ?? []);
       setMessages(ms.data ?? []);
       setAnnouncements(an.data ?? []);
+      setSchedule(sc.data ?? []);
       setError(null);
       writeDataCache({
         students: st.data ?? [],
@@ -92,6 +97,7 @@ export function useAppData(): AppData {
         medical: md.data ?? [],
         messages: ms.data ?? [],
         announcements: an.data ?? [],
+        schedule: sc.data ?? [],
       });
     } catch (cause) {
       console.error('app data refresh failed', cause);
@@ -121,6 +127,7 @@ export function useAppData(): AppData {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule' }, refresh)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [refresh]);

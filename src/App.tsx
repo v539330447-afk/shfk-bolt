@@ -8,7 +8,7 @@ import ParentExtras from '@/components/ParentExtras';
 import ParentNotes from '@/components/ParentNotes';
 import ParentChats from '@/components/ParentChats';
 import CoachJournal from '@/components/CoachJournal';
-import CoachExtras from '@/components/CoachExtras';
+import ExtrasManager from '@/components/ExtrasManager';
 import DirectorTable from '@/components/DirectorTable';
 import DirectorNotes from '@/components/DirectorNotes';
 import DirectorChats from '@/components/DirectorChats';
@@ -212,7 +212,7 @@ export default function App() {
         case 'journal':
           return <CoachJournal data={data} coachGroup={coachGroup} asGuest={asGuest} />;
         case 'extras':
-          return <CoachExtras data={data} />;
+          return <ExtrasManager data={data} viewer="coach" coachNo={coachGroup ?? 1} />;
         case 'chats':
           return <DirectorChats data={data} asDirector={false} />;
         default:
