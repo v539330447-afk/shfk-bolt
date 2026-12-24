@@ -64,7 +64,8 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
   ];
 
   const visible = useMemo(() => {
-    const base = session === 'ofp' ? data.students.filter((s) => s.ofp) : data.students;
+    // Ученики «только на подкатки» в групповые журналы не входят
+    const base = (session === 'ofp' ? data.students.filter((s) => s.ofp) : data.students).filter((s) => !s.extra_only);
     if (asGuest || scope === 'all') return base;
     return base.filter((s) => s.group_no === scope);
   }, [asGuest, data.students, scope, session]);
@@ -206,8 +207,9 @@ export default function CoachJournal({ data, coachGroup, asGuest }: Props) {
       requested_date: assignDate,
       requested_time: assignTime,
       duration: assignDuration,
-      comment: 'Назначено тренером/директором',
+      comment: 'Назначено тренером',
       status: 'confirmed',
+      coach_no: coachGroup ?? 1,
     });
     if (error) {
       console.error('assign extra failed', error);

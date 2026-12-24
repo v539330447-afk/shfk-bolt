@@ -6,7 +6,7 @@ import { useUndo } from '@/components/UndoBar';
 import { supabase } from '@/lib/supabase';
 import type { AppData } from '@/lib/data';
 import type { ExtraRequest, ExtraStatus, Student } from '@/lib/types';
-import { formatDate, formatMoney, todayISO } from '@/lib/utils';
+import { formatDate, formatMoney, generateAccessCode, todayISO } from '@/lib/utils';
 
 export type Viewer = 'director' | 'coach' | 'parent';
 
@@ -52,6 +52,7 @@ function priceOfExtra(data: AppData, duration: number): number {
 export default function ExtrasManager({ data, viewer, coachNo, student = null }: Props) {
   const [filter, setFilter] = useState<'mine' | 0 | 1 | 2 | 3 | 'all'>(viewer === 'director' ? 'mine' : 'all');
   const [assignOpen, setAssignOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [moveFor, setMoveFor] = useState<ExtraRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const { push: pushUndo, bar: undoBar } = useUndo();
@@ -199,13 +200,20 @@ export default function ExtrasManager({ data, viewer, coachNo, student = null }:
         </div>
       )}
 
-      {/* Кнопка назначения */}
-      {viewer !== 'parent' && (
+      {/* Кнопка назначения / запроса */}
+      {viewer !== 'parent' ? (
         <button
           onClick={() => setAssignOpen(true)}
           className="w-full bg-amber-500 active:bg-amber-600 text-slate-900 font-semibold rounded-2xl py-3.5 flex items-center justify-center gap-2 shadow-md"
         >
           <CalendarPlus size={19} /> Назначить подкатку
+        </button>
+      ) : (
+        <button
+          onClick={() => setRequestOpen(true)}
+          className="w-full bg-amber-500 active:bg-amber-600 text-slate-900 font-semibold rounded-2xl py-3.5 flex items-center justify-center gap-2 shadow-md"
+        >
+          <CalendarPlus size={19} /> Запросить подкатку
         </button>
       )}
 
@@ -304,6 +312,16 @@ export default function ExtrasManager({ data, viewer, coachNo, student = null }:
         />
       )}
 
+      {/* Запрос родителя */}
+      {requestOpen && (
+        <RequestModal
+          data={data}
+          student={student}
+          onClose={() => setRequestOpen(false)}
+          pushUndo={pushUndo}
+        />
+      )}
+
       {/* Перенос */}
       {moveFor && (
         <MoveModal
@@ -317,6 +335,80 @@ export default function ExtrasManager({ data, viewer, coachNo, student = null }:
 
       {undoBar}
     </div>
+  );
+}
+
+function RequestModal({ data, student, onClose, pushUndo }: {
+  data: AppData;
+  student: Student | null;
+  onClose: () => void;
+  pushUndo: (e: { label: string; revert: () => Promise<void> | void; undo: () => Promise<void> | void }) => void;
+}) {
+  const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState('18:00');
+  const [duration, setDuration] = useState<30 | 45 | 60>(60);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    if (!student) return;
+    setBusy(true);
+    const { data: inserted, error } = await supabase.from('extra_requests').insert({
+      student_id: student.id,
+      requested_date: date,
+      requested_time: time,
+      duration,
+      comment,
+      status: 'new',
+    }).select();
+    setBusy(false);
+    if (error) {
+      console.error('extra request failed', error);
+      alert('Заявку не удалось отправить: ' + error.message);
+      return;
+    }
+    await data.refresh();
+    pushUndo({
+      label: `Заявка на подкатку: ${formatDate(date)} ${time}`,
+      revert: async () => {},
+      undo: async () => {
+        if (inserted && inserted[0]) {
+          await supabase.from('extra_requests').delete().eq('id', (inserted[0] as ExtraRequest).id);
+          await data.refresh();
+        }
+      },
+    });
+    onClose();
+  }
+
+  return (
+    <Modal open title="Запросить подкатку" onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-xs text-slate-500">Дата
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" />
+          </label>
+          <label className="text-xs text-slate-500">Время
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5" />
+          </label>
+        </div>
+        <div>
+          <p className="text-sm text-slate-600 mb-1.5">Длительность</p>
+          <div className="flex gap-2">
+            {([30, 45, 60] as const).map((d) => (
+              <button key={d} onClick={() => setDuration(d)} className={`flex-1 py-2 rounded-xl text-sm font-semibold ${duration === d ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{d} мин</button>
+            ))}
+          </div>
+        </div>
+        <label className="block">
+          <span className="text-sm text-slate-600">Комментарий</span>
+          <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} placeholder="Что нужно отработать?" className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5 text-sm resize-none" />
+        </label>
+        <button onClick={submit} disabled={busy} className="w-full bg-amber-500 text-slate-900 font-semibold rounded-xl py-3 disabled:opacity-40">
+          {busy ? 'Отправка...' : 'Отправить заявку'}
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -337,6 +429,8 @@ function AssignModal({ data, viewer, coachNo, student, onClose, pushUndo }: {
   const [duration, setDuration] = useState<30 | 45 | 60>(60);
   const [coachPick, setCoachPick] = useState<number>(viewer === 'coach' ? (coachNo ?? 1) : 0);
   const [busy, setBusy] = useState(false);
+  const [newOnly, setNewOnly] = useState(false);
+  const [newName, setNewName] = useState('');
 
   const coachNames = [
     data.settings?.coach1 || 'Тренер 1',
@@ -345,51 +439,84 @@ function AssignModal({ data, viewer, coachNo, student, onClose, pushUndo }: {
   ];
 
   async function assign() {
-    if (!studentId) return;
     setBusy(true);
-    const assignedCoach = viewer === 'director' ? coachPick : (coachNo ?? 1);
-    const { data: inserted, error } = await supabase.from('extra_requests').insert({
-      student_id: studentId,
-      requested_date: date,
-      requested_time: time,
-      duration,
-      comment: viewer === 'director' ? 'Назначено директором' : 'Назначено тренером',
-      status: 'confirmed',
-      coach_no: assignedCoach,
-    }).select();
-    setBusy(false);
-    if (error) {
-      console.error('assign extra failed', error);
-      alert('Не удалось назначить подкатку: ' + error.message);
-      return;
-    }
-    await data.refresh();
-    const s = data.students.find((st) => st.id === studentId);
-    pushUndo({
-      label: `Подкатка: ${s?.name ?? ''} ${formatDate(date)} ${time}`,
-      revert: async () => {},
-      undo: async () => {
-        if (inserted && inserted[0]) {
-          await supabase.from('extra_requests').delete().eq('id', (inserted[0] as ExtraRequest).id);
+    try {
+      let targetId = studentId;
+      const createdStudent = newOnly && newName.trim() && viewer !== 'parent';
+      if (createdStudent) {
+        // Ученик «только на подкатки»: без группы, в журналы не входит
+        const { data: created, error: stErr } = await supabase.from('students').insert({
+          name: newName.trim(),
+          access_code: generateAccessCode(),
+          group_no: 1,
+          sub_type: 'none',
+          balance: 0,
+          extra_only: true,
+        }).select();
+        if (stErr) throw stErr;
+        if (!created || !created[0]) throw new Error('Ученик не создан');
+        targetId = (created[0] as Student).id;
+      }
+      if (!targetId) throw new Error('Выберите ученика');
+      const assignedCoach = viewer === 'director' ? coachPick : (coachNo ?? 1);
+      const { data: inserted, error } = await supabase.from('extra_requests').insert({
+        student_id: targetId,
+        requested_date: date,
+        requested_time: time,
+        duration,
+        comment: viewer === 'director' ? 'Назначено директором' : 'Назначено тренером',
+        status: 'confirmed',
+        coach_no: assignedCoach,
+      }).select();
+      if (error) throw error;
+      await data.refresh();
+      const s = data.students.find((st) => st.id === targetId);
+      const label = createdStudent ? newName.trim() : (s?.name ?? 'Ученик');
+      pushUndo({
+        label: `Подкатка: ${label} ${formatDate(date)} ${time}`,
+        revert: async () => {},
+        undo: async () => {
+          if (inserted && inserted[0]) {
+            await supabase.from('extra_requests').delete().eq('id', (inserted[0] as ExtraRequest).id);
+          }
+          if (createdStudent && inserted && inserted[0]) {
+            await supabase.from('students').delete().eq('id', targetId);
+          }
           await data.refresh();
-        }
-      },
-    });
-    onClose();
+        },
+      });
+      onClose();
+    } catch (e) {
+      console.error('assign extra failed', e);
+      alert('Не удалось назначить подкатку: ' + (e instanceof Error ? e.message : 'неизвестная ошибка'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <Modal open title="Назначить подкатку" onClose={onClose}>
       <div className="space-y-4">
         {viewer !== 'parent' && (
-          <div>
-            <label className="text-sm text-slate-600">Ученик</label>
-            <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5 text-sm">
-              <option value="">Выберите ученика</option>
-              {candidates.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}{s.extra_only ? ' · только подкатки' : ''}</option>
-              ))}
-            </select>
+          <div className="space-y-2">
+            {!newOnly && (
+              <div>
+                <label className="text-sm text-slate-600">Ученик</label>
+                <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2.5 text-sm">
+                  <option value="">Выберите ученика</option>
+                  {candidates.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}{s.extra_only ? ' · только подкатки' : ''}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={newOnly} onChange={(e) => setNewOnly(e.target.checked)} className="w-4 h-4 accent-amber-500" />
+              Новый ученик (только на подкатки, без группы)
+            </label>
+            {newOnly && (
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Имя ученика" className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+            )}
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -420,7 +547,7 @@ function AssignModal({ data, viewer, coachNo, student, onClose, pushUndo }: {
             {coachPick === 0 && <p className="text-[11px] text-slate-400 mt-1">Подкатку увидит только директор.</p>}
           </div>
         )}
-        <button onClick={assign} disabled={busy || !studentId} className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40">
+        <button onClick={assign} disabled={busy || (!newOnly && !studentId) || (newOnly && !newName.trim())} className="w-full bg-sky-600 text-white font-semibold rounded-xl py-3 disabled:opacity-40">
           {busy ? 'Сохранение...' : 'Назначить'}
         </button>
       </div>

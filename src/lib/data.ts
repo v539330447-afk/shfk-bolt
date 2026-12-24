@@ -133,7 +133,7 @@ export function useAppData(): AppData {
   }, [refresh]);
 
   return {
-    students, settings, attendance, payments, extras, medical, messages, announcements,
+    students, settings, attendance, payments, extras, medical, messages, announcements, schedule,
     loading, error, refresh,
   };
 }

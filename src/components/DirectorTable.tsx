@@ -44,6 +44,7 @@ export default function DirectorTable({ data }: Props) {
   const [newGroup, setNewGroup] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { push: pushUndo, bar: undoBar } = useUndo();
   const [announcementOpen, setAnnouncementOpen] = useState(false);
   const [announcementType, setAnnouncementType] = useState<AnnouncementType>('Важное объявление');
   const [announcementGroup, setAnnouncementGroup] = useState<number | null>(null);
@@ -457,6 +458,7 @@ export default function DirectorTable({ data }: Props) {
           {toast}
         </div>
       )}
+      {undoBar}
 
       {/* Модал оплаты */}
       <Modal open={!!payModal} title="Оплата" onClose={() => setPayModal(null)}>
@@ -880,6 +882,7 @@ function AssignExtraModal({ student, data, onClose, onSaved }: {
       duration,
       comment: 'Назначено директором',
       status: 'confirmed',
+      coach_no: 0,
     });
     setBusy(false);
     if (error) {

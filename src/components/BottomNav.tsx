@@ -1,7 +1,7 @@
-import { GraduationCap, ClipboardList, Dumbbell, Crown, MessageCircle } from 'lucide-react';
+import { GraduationCap, ClipboardList, Dumbbell, Crown, MessageCircle, CalendarCheck } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
-export type Tab = 'main' | 'extras' | 'journal' | 'chats' | 'notes';
+export type Tab = 'main' | 'extras' | 'journal' | 'chats' | 'notes' | 'schedule';
 
 interface Props {
   role: Role;
@@ -24,6 +24,8 @@ const items: Record<Role, { id: Tab; label: string; icon: typeof GraduationCap }
   ],
   director: [
     { id: 'main', label: 'Ученики', icon: Crown },
+    { id: 'extras', label: 'Подкатки', icon: Dumbbell },
+    { id: 'schedule', label: 'Расписание', icon: CalendarCheck },
     { id: 'notes', label: 'Справки', icon: ClipboardList },
     { id: 'chats', label: 'Чаты', icon: MessageCircle },
   ],

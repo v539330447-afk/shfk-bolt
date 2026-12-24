@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, Loader2, UserPlus } from 'lucide-react';
 import LoginScreen from '@/components/LoginScreen';
 import BottomNav, { type Tab } from '@/components/BottomNav';
+import type { Role } from '@/lib/types';
 import Header from '@/components/Header';
 import ParentMain from '@/components/ParentMain';
 import ParentExtras from '@/components/ParentExtras';
@@ -10,12 +11,12 @@ import ParentChats from '@/components/ParentChats';
 import CoachJournal from '@/components/CoachJournal';
 import ExtrasManager from '@/components/ExtrasManager';
 import DirectorTable from '@/components/DirectorTable';
+import DirectorSchedule from '@/components/DirectorSchedule';
 import DirectorNotes from '@/components/DirectorNotes';
 import DirectorChats from '@/components/DirectorChats';
 import InstallPrompt from '@/components/InstallPrompt';
 import { supabase } from '@/lib/supabase';
 import { useAppData } from '@/lib/data';
-import type { Role } from '@/lib/types';
 
 const ROLE_KEY = 'section-role';
 const STUDENT_KEY = 'section-student-id';
@@ -222,6 +223,10 @@ export default function App() {
     switch (tab) {
       case 'main':
         return <DirectorTable data={data} />;
+      case 'schedule':
+        return <DirectorSchedule data={data} />;
+      case 'extras':
+        return <ExtrasManager data={data} viewer="director" coachNo={0} />;
       case 'notes':
         return <DirectorNotes data={data} />;
       case 'chats':
@@ -240,6 +245,8 @@ export default function App() {
     'coach-extras': { title: 'Заявки на подкатки' },
     'coach-chats': { title: 'Чаты с родителями' },
     'director-main': { title: 'Сводная таблица' },
+    'director-extras': { title: 'Подкатки' },
+    'director-schedule': { title: 'Утверждение расписания' },
     'director-notes': { title: 'Справки о болезни' },
     'director-chats': { title: 'Чаты с родителями' },
   };

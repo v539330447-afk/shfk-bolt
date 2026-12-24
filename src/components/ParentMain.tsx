@@ -60,8 +60,34 @@ export default function ParentMain({ student, data }: Props) {
       </div>
 
       <Calendar marks={marks} comments={comments} />
+      <ScheduleBlock data={data} groupNo={student.group_no} />
       <div className="bg-white rounded-2xl border border-sky-100 p-4"><p className="font-semibold text-sky-950 mb-2">Посещаемость</p><p className="text-sm text-sky-700">Был: {student.attended_count} · Болел: {student.sick_count}</p><p className="text-xs text-sky-600/70 mt-1">Голубая снежинка отмечает дни заморозки.</p></div>
       <div className="bg-white rounded-2xl border border-sky-100 p-4"><p className="font-semibold text-sky-950 mb-3">Доп. тренировки</p>{data.extras.filter((extra) => extra.student_id === student.id).length === 0 ? <p className="text-sm text-sky-500">Пока нет подкаток. Запросите на вкладке «Подкатки».</p> : <ul className="space-y-2">{data.extras.filter((extra) => extra.student_id === student.id).slice(0, 5).map((extra) => <li key={extra.id} className="flex items-center justify-between text-sm"><span className="text-sky-800">{formatDate(extra.requested_date)} {extra.requested_time} · {extra.duration ?? 60} мин</span>{extra.paid ? <span className="text-emerald-600 font-medium">Оплачено</span> : <span className="text-rose-600 font-medium">{formatMoney(extra.duration === 30 ? data.settings?.price_extra30 ?? 0 : extra.duration === 45 ? data.settings?.price_extra45 ?? 0 : data.settings?.price_extra60 ?? 0)}</span>}</li>)}</ul>}</div>
+    </div>
+  );
+}
+
+const SCHEDULE_DAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+
+function ScheduleBlock({ data, groupNo }: { data: AppData; groupNo: number }) {
+  const approved = data.schedule
+    .filter((slot) => slot.approved && (slot.group_no == null || slot.group_no === groupNo))
+    .sort((a, b) => a.day_of_week - b.day_of_week || (a.time || '').localeCompare(b.time || ''));
+  return (
+    <div className="bg-white rounded-2xl border border-sky-100 p-4">
+      <p className="font-semibold text-sky-950 mb-2">Расписание тренировок</p>
+      {approved.length === 0 ? (
+        <p className="text-sm text-sky-500">Расписание ещё не утверждено.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {approved.map((slot) => (
+            <li key={slot.id} className="flex items-center justify-between text-sm">
+              <span className="text-sky-800 font-medium">{SCHEDULE_DAYS[slot.day_of_week - 1]}</span>
+              <span className="text-sky-600">{slot.time} · {slot.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
