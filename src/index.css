@@ -33,3 +33,13 @@ a[data-bolt-badge] {
   pointer-events: none !important;
   visibility: hidden !important;
 }
+
+/* Качающийся колокольчик непрочитанных оповещений */
+@keyframes bell-swing {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(12deg); }
+  50% { transform: rotate(-10deg); }
+  75% { transform: rotate(6deg); }
+}
+
+.bell-swing { animation: bell-swing 1.6s ease-in-out infinite; transform-origin: top center; }

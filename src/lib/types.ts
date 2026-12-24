@@ -2,11 +2,12 @@ export type SubType = 'none' | 'A8' | 'A4' | 'R';
 export type PaymentKind = 'A8' | 'A4' | 'R' | 'extra30' | 'extra45' | 'extra60' | 'ofp' | 'ofp_sub';
 export type AttendanceStatus = 'present' | 'absent' | 'sick';
 export type SessionType = 'ice' | 'ofp';
-export type ExtraStatus = 'new' | 'confirmed' | 'done' | 'no_show' | 'cancelled' | 'pending_reschedule';
+export type ExtraStatus = 'new' | 'confirmed' | 'done' | 'no_show' | 'cancelled' | 'pending_reschedule' | 'sick';
 export type MedicalStatus = 'pending' | 'approved' | 'rejected';
 export type MessageThread = 'coach' | 'director' | 'director_coach';
 export type MessageSender = 'parent' | 'coach' | 'director';
 export type AnnouncementType = 'Перенос тренировки' | 'Отмена занятия' | 'Важное объявление';
+export type CoachEntry = 'coach1' | 'coach2' | 'coach3' | 'guest1' | 'guest2' | 'guest3';
 
 export interface Student {
   id: string;
@@ -24,6 +25,10 @@ export interface Student {
   group_no: number;
   ofp: boolean;
   extra_only: boolean;
+  sub_days: string;
+  pause_from: string | null;
+  pause_to: string | null;
+  extra_note: string;
   created_at: string;
 }
 
@@ -42,6 +47,13 @@ export interface Settings {
   coach2: string;
   coach3: string;
   coach_guest: string;
+  guest1: string;
+  guest2: string;
+  guest3: string;
+  group_coach1: number;
+  group_coach2: number;
+  group_coach3: number;
+  pay_rates: Record<string, number | null>;
   price_extra30: number;
   price_extra45: number;
   price_extra60: number;
@@ -102,6 +114,8 @@ export interface Announcement {
   body: string;
   announcement_type: AnnouncementType;
   group_no: number | null;
+  expires_at: string | null;
+  recipient_student: string | null;
   created_at: string;
 }
 
@@ -125,5 +139,36 @@ export interface ScheduleSlot {
   group_no: number | null;
   title: string;
   approved: boolean;
+  created_at: string;
+}
+
+export interface TrainerWorkDay {
+  id: string;
+  entry_key: string;
+  entry_name: string;
+  work_date: string;
+  group_no: number | null;
+  group_coach_name: string;
+  record_type: 'own' | 'sub';
+  replaced_group_no: number | null;
+  amount: number | null;
+  created_at: string;
+}
+
+export interface Pause {
+  id: string;
+  student_id: string;
+  date_from: string;
+  date_to: string;
+  created_at: string;
+}
+
+export interface Notification {
+  id: string;
+  recipient: 'parent' | 'coach' | 'director';
+  kind: string;
+  body: string;
+  student_id: string | null;
+  read: boolean;
   created_at: string;
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import type {
-  Announcement, Attendance, ExtraRequest, MedicalNote, Message, Payment, ScheduleSlot, Settings, Student,
+  Announcement, Attendance, ExtraRequest, MedicalNote, Message, Notification, Pause, Payment,
+  ScheduleSlot, Settings, Student, TrainerWorkDay,
 } from './types';
 
 export interface AppData {
@@ -14,6 +15,9 @@ export interface AppData {
   messages: Message[];
   announcements: Announcement[];
   schedule: ScheduleSlot[];
+  workDays: TrainerWorkDay[];
+  pauses: Pause[];
+  notifications: Notification[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -31,6 +35,9 @@ interface DataCache {
   messages: Message[];
   announcements: Announcement[];
   schedule: ScheduleSlot[];
+  workDays: TrainerWorkDay[];
+  pauses: Pause[];
+  notifications: Notification[];
 }
 
 function readDataCache(): Partial<DataCache> {
@@ -57,12 +64,15 @@ export function useAppData(): AppData {
   const [messages, setMessages] = useState<Message[]>(cached.messages ?? []);
   const [announcements, setAnnouncements] = useState<Announcement[]>(cached.announcements ?? []);
   const [schedule, setSchedule] = useState<ScheduleSlot[]>(cached.schedule ?? []);
+  const [workDays, setWorkDays] = useState<TrainerWorkDay[]>(cached.workDays ?? []);
+  const [pauses, setPauses] = useState<Pause[]>(cached.pauses ?? []);
+  const [notifications, setNotifications] = useState<Notification[]>(cached.notifications ?? []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [st, se, at, pa, ex, md, ms, an, sc] = await Promise.all([
+      const [st, se, at, pa, ex, md, ms, an, sc, wd, pz, nt] = await Promise.all([
         supabase.from('students').select('*').order('group_no').order('name'),
         supabase.from('settings').select('*').eq('id', 1).maybeSingle(),
         supabase.from('attendance').select('*'),
@@ -72,8 +82,11 @@ export function useAppData(): AppData {
         supabase.from('messages').select('*').order('created_at'),
         supabase.from('announcements').select('*').order('created_at', { ascending: false }),
         supabase.from('schedule').select('*').order('day_of_week'),
+        supabase.from('trainer_work_days').select('*'),
+        supabase.from('pauses').select('*'),
+        supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(200),
       ]);
-      for (const r of [st, se, at, pa, ex, md, ms, an, sc]) {
+      for (const r of [st, se, at, pa, ex, md, ms, an, sc, wd, pz, nt]) {
         if (r.error) throw r.error;
       }
       setStudents(st.data ?? []);
@@ -87,6 +100,9 @@ export function useAppData(): AppData {
       setMessages(ms.data ?? []);
       setAnnouncements(an.data ?? []);
       setSchedule(sc.data ?? []);
+      setWorkDays(wd.data ?? []);
+      setPauses(pz.data ?? []);
+      setNotifications(nt.data ?? []);
       setError(null);
       writeDataCache({
         students: st.data ?? [],
@@ -98,6 +114,9 @@ export function useAppData(): AppData {
         messages: ms.data ?? [],
         announcements: an.data ?? [],
         schedule: sc.data ?? [],
+        workDays: wd.data ?? [],
+        pauses: pz.data ?? [],
+        notifications: nt.data ?? [],
       });
     } catch (cause) {
       console.error('app data refresh failed', cause);
@@ -128,12 +147,16 @@ export function useAppData(): AppData {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trainer_work_days' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pauses' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, refresh)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [refresh]);
 
   return {
     students, settings, attendance, payments, extras, medical, messages, announcements, schedule,
+    workDays, pauses, notifications,
     loading, error, refresh,
   };
 }

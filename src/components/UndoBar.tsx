@@ -8,16 +8,16 @@ export interface UndoEntry {
 
 const UNDO_MS = 60_000;
 
-/** Плашка «Отменить» на 1 минуту после действия. */
-export function useUndo() {
+/** Плашка «Отменить» после действия (по умолчанию на 1 минуту). */
+export function useUndo(ms: number = UNDO_MS) {
   const [entry, setEntry] = useState<UndoEntry | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const push = useCallback((next: UndoEntry) => {
     if (timer.current) clearTimeout(timer.current);
     setEntry(next);
-    timer.current = setTimeout(() => setEntry(null), UNDO_MS);
-  }, []);
+    timer.current = setTimeout(() => setEntry(null), ms);
+  }, [ms]);
 
   const undo = useCallback(async () => {
     if (!entry) return;

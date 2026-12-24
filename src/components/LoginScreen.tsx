@@ -3,7 +3,7 @@ import { KeyRound, LogIn, Snowflake } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
 interface Props {
-  onLogin: (role: Role, studentId: string | null, coachGroup: number | null, guest: boolean) => void;
+  onLogin: (role: Role, studentId: string | null, coachGroup: number | null, guest: boolean, entry?: string) => void;
   logo?: string | null;
 }
 
@@ -20,11 +20,11 @@ export default function LoginScreen({ onLogin, logo }: Props) {
     setLoading(true);
     try {
       const settingsResponse = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/settings?select=admin_code,coach1,coach2,coach3,coach_guest`,
+        `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/settings?select=admin_code,coach1,coach2,coach3,coach_guest,guest1,guest2,guest3`,
         { headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY } },
       );
       if (!settingsResponse.ok) throw new Error('settings');
-      const settingsRows = await settingsResponse.json() as Array<{ admin_code: string; coach1: string; coach2: string; coach3: string; coach_guest: string }>;
+      const settingsRows = await settingsResponse.json() as Array<{ admin_code: string; coach1: string; coach2: string; coach3: string; coach_guest: string; guest1: string; guest2: string; guest3: string }>;
       const settings = settingsRows[0];
       if (settings && normalized === settings.admin_code.toUpperCase()) {
         onLogin('director', null, null, false);
@@ -43,7 +43,19 @@ export default function LoginScreen({ onLogin, logo }: Props) {
         return;
       }
       if (settings && normalized === settings.coach_guest.toUpperCase()) {
-        onLogin('coach', null, null, true);
+        onLogin('coach', null, null, true, 'guest0');
+        return;
+      }
+      if (settings && normalized === settings.guest1.toUpperCase()) {
+        onLogin('coach', null, null, true, 'guest1');
+        return;
+      }
+      if (settings && normalized === settings.guest2.toUpperCase()) {
+        onLogin('coach', null, null, true, 'guest2');
+        return;
+      }
+      if (settings && normalized === settings.guest3.toUpperCase()) {
+        onLogin('coach', null, null, true, 'guest3');
         return;
       }
 
@@ -56,8 +68,7 @@ export default function LoginScreen({ onLogin, logo }: Props) {
       if (students[0]) {
         onLogin('parent', students[0].id, null, false);
         return;
-      }
-      setError('Код не найден. Проверьте его у тренера или директора.');
+      }      setError('Код не найден. Проверьте его у тренера или директора.');
     } catch (cause) {
       console.error('login failed', cause);
       setError('Не удалось выполнить вход. Попробуйте ещё раз.');
